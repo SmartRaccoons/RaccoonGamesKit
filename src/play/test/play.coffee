@@ -40,6 +40,30 @@ describe 'play', ->
       # the game handed in is not the one that was changed
       assert.deepEqual before, {users: [{}, {}]}
 
+    it 'chance is handed next to the game: a number, one of a list, and a list in a new order', ->
+      Game.roll = ({game, random})->
+        game.number = random.number()
+        game.one = random.pick game.cards
+        game.order = random.shuffle game.cards
+      game = call {cards: [1, 2, 3, 4, 5]}, 'roll'
+      assert.isAtLeast game.number, 0
+      assert.isBelow game.number, 1
+      assert.include [1, 2, 3, 4, 5], game.one
+      assert.deepEqual [1, 2, 3, 4, 5], game.order.slice().sort()
+      # the list handed in is as it was
+      assert.deepEqual [1, 2, 3, 4, 5], game.cards
+      delete Game.roll
+
+    it 'chance of the test\'s own', ->
+      Game.roll = ({game, random})->
+        game.number = random.number()
+        game.one = random.pick game.cards
+        game.order = random.shuffle game.cards
+      {call} = play Game, {random: {number: (-> 0.5), pick: ((list)-> list[0]), shuffle: (list)-> list.slice().reverse()}}
+      game = call {cards: [1, 2, 3]}, 'roll'
+      assert.deepEqual {cards: [1, 2, 3], number: 0.5, one: 1, order: [3, 2, 1]}, game
+      delete Game.roll
+
     it 'by its path', ->
       game = call {users: [{}, {}], said: []}, 'command.say.fn', {i: 1, param: 2}
       assert.deepEqual game.said, [[1, 2]]
@@ -62,9 +86,15 @@ describe 'play', ->
     it 'no delay: the game as it is', ->
       assert.deepEqual settle({users: []}), {users: []}
 
-    it 'a delay that is a function, or has no seconds', ->
+    it 'a delay with no seconds: they are 0', ->
+      for delay in [['step.over'], ['step.over', null]]
+        game = settle {users: [{}, {}], delay}
+        assert.equal game.delay, undefined
+
+    it 'a delay that is a function, or whose seconds are not a number', ->
       assert.throws (-> settle {delay: [(->), 1]}), /name of a function/
-      assert.throws (-> settle {delay: ['step.over']}), /seconds/
+      assert.throws (-> settle {delay: ['step.over', '1']}), /seconds/
+      assert.throws (-> settle {delay: ['step.over', -1]}), /seconds/
 
     it 'a delay that never ends', ->
       loop_ = play {step: again: ({game})-> game.delay = ['step.again', 0]}
@@ -95,6 +125,33 @@ describe 'play', ->
 
     it 'nobody is asked', ->
       assert.throws (-> move {users: [{}, null]}, -> 1), /no seat is asked/
+
+    describe 'a command that is no turn (waiting: false)', ->
+      beforeEach ->
+        Game.command.fold =
+          waiting: false
+          fn: ({game})-> game.end = true
+
+      afterEach ->
+        delete Game.command.fold
+
+      it 'the seat that only holds one is not asked: the next seat plays its turn', ->
+        game.users[0].ask = [['fold']]
+        game.users[1].ask = [['fold'], ['say', [1, 2, 3]]]
+        seen = null
+        game = move game, (question)->
+          seen = question
+          2
+        assert.deepEqual seen, {i: 1, command: 'say', params: [1, 2, 3], ask: [['fold'], ['say', [1, 2, 3]]]}
+        assert.deepEqual game.said, [[1, 2]]
+
+      it 'nobody holds a turn: no seat is asked', ->
+        game.users[0].ask = [['fold']]
+        assert.throws (-> move game, -> 1), /no seat is asked/
+
+      it 'it is played like any function of the game', ->
+        game.users[0].ask = [['fold']]
+        assert.equal call(game, 'command.fold.fn', {i: 0}).end, true
 
     it 'a question in another shape', ->
       assert.throws (-> move {users: [{ask: ['say', [1]]}]}, -> 1), /list of \[command, params\]/
