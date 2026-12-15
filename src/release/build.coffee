@@ -4,6 +4,7 @@
 #
 #   src/index.coffee  the rules: what it exports as Game is the game
 #   src/icon.png      the game's icon, if it has one; taken as it is
+#   src/pictures      its pictures, if it has any: every png there
 #   package.json      raccoongames.contract: the contract the rules are
 #                     written for
 #
@@ -14,7 +15,7 @@ vm = require 'vm'
 { execFileSync } = require 'child_process'
 esbuild = require 'esbuild'
 CoffeeScript = require 'coffeescript'
-{ check, contractValid, iconProblem } = require './release'
+{ check, contractValid, iconProblem, pictureValid } = require './release'
 
 
 coffee =
@@ -69,8 +70,26 @@ icon = (root, out)->
   true
 
 
-# root: the game's folder. Answers {out, contract, commit, size, icon};
-# throws, in a line, when the game cannot be released.
+# every png in src/pictures, as it is; answers their names
+pictures = (root, out)->
+  from = path.join root, 'src/pictures'
+  if !fs.existsSync from
+    return []
+  names = fs.readdirSync(from).filter((name)-> name.endsWith '.png').sort()
+  for name in names
+    if !pictureValid name
+      throw new Error "src/pictures/#{name}: a picture's name is letters, digits, _ and -"
+    data = fs.readFileSync path.join from, name
+    problem = iconProblem data
+    if problem
+      throw new Error "src/pictures/#{name} #{problem}"
+    fs.mkdirSync path.join(out, 'pictures'), {recursive: true}
+    fs.writeFileSync path.join(out, 'pictures', name), data
+  names
+
+
+# root: the game's folder. Answers {out, contract, commit, size, icon,
+# pictures}; throws, in a line, when the game cannot be released.
 module.exports.build = ({root = process.cwd()} = {})->
   out = path.join root, 'dist'
   # asked first: a game that names no contract is not built at all
@@ -91,6 +110,9 @@ module.exports.build = ({root = process.cwd()} = {})->
   source = fs.readFileSync file, 'utf8'
   rules source
   manifest.size = Buffer.byteLength source
+  names = pictures root, out
+  if names.length > 0
+    manifest.pictures = names
   fs.writeFileSync path.join(out, 'manifest.json'), "#{JSON.stringify manifest, null, 2}\n"
   icon root, out
   # what was made is asked the platform's own question

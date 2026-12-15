@@ -10,8 +10,8 @@ module.exports.run = (args = process.argv.slice 2)->
     console.error 'usage: raccoongames build'
     return 1
   try
-    {size, commit, icon} = await build()
-    console.log "dist/game.js #{size} bytes, commit #{commit or 'none'}, #{if icon then 'icon' else 'no icon'}"
+    {size, commit, icon, pictures} = await build()
+    console.log "dist/game.js #{size} bytes, commit #{commit or 'none'}, #{if icon then 'icon' else 'no icon'}#{if pictures then ", pictures: #{pictures.length}" else ''}"
     0
   catch e
     console.error e.message

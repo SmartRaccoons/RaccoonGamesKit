@@ -4,10 +4,11 @@
 # platform takes.
 #
 #   game.js        the rules as one file, with nothing to load besides
-#   manifest.json  {contract, commit, size}: the contract the rules are
-#                  written for, the commit they were built from, game.js's
-#                  size
+#   manifest.json  {contract, commit, size, pictures}: the contract the
+#                  rules are written for, the commit they were built from,
+#                  game.js's size, its pictures' names
 #   icon.png       the game's icon, when it has one
+#   pictures/      the pngs the manifest names, and no other file
 #
 # Nothing here but fs and path: the platform asks this of folders that are
 # not its own, and runs nothing of theirs.
@@ -36,8 +37,13 @@ module.exports.iconProblem = iconProblem = (data)->
   null
 
 
-# Whether a folder is a release. Answers {contract, icon}, icon being
-# whether it brings one; throws, in a line, when it is not. Every file has
+# a picture's name: nothing in it may lead out of its folder
+module.exports.pictureValid = pictureValid = (name)->
+  typeof name is 'string' and /^[\w-]+\.png$/.test name
+
+
+# Whether a folder is a release. Answers {contract, icon, pictures}, icon
+# being whether it brings one; throws, in a line, when it is not. Every file has
 # to be a plain one: a link is not followed, so a release cannot point its
 # reader at a file of the reader's own machine.
 module.exports.check = (dir)->
@@ -49,14 +55,28 @@ module.exports.check = (dir)->
   manifest = try JSON.parse fs.readFileSync path.join(dir, 'manifest.json'), 'utf8'
   if !contractValid manifest?.contract
     throw new Error 'not a release: manifest.json names no contract'
+  png = (name)->
+    file = stat name
+    if !file?.isFile()
+      throw new Error "not a release: #{name} is not a file"
+    # the size first: a file that is too big is not even read
+    if file.size > ICON_MAX
+      throw new Error "not a release: #{name} is over #{ICON_MAX / 1024} kB"
+    problem = iconProblem fs.readFileSync path.join dir, name
+    if problem
+      throw new Error "not a release: #{name} #{problem}"
   icon = stat 'icon.png'
   if icon
-    if !icon.isFile()
-      throw new Error 'not a release: icon.png is not a file'
-    # the size first: a file that is too big is not even read
-    if icon.size > ICON_MAX
-      throw new Error "not a release: icon.png is over #{ICON_MAX / 1024} kB"
-    problem = iconProblem fs.readFileSync path.join dir, 'icon.png'
-    if problem
-      throw new Error "not a release: icon.png #{problem}"
-  {contract: manifest.contract, icon: !!icon}
+    png 'icon.png'
+  pictures = manifest.pictures ? []
+  if !Array.isArray(pictures) or !pictures.every pictureValid
+    throw new Error 'not a release: manifest.json names a picture that cannot be one'
+  folder = stat 'pictures'
+  if folder and !folder.isDirectory()
+    throw new Error 'not a release: pictures is not a folder'
+  for name in pictures
+    png "pictures/#{name}"
+  if folder
+    for name in fs.readdirSync path.join dir, 'pictures' when name not in pictures
+      throw new Error "not a release: pictures/#{name} is not in the manifest"
+  {contract: manifest.contract, icon: !!icon, pictures}

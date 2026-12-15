@@ -26,6 +26,11 @@ describe 'release cli', ->
     await run ['build']
     assert.deepEqual console.log.args, [['dist/game.js 10 bytes, commit none, no icon']]
 
+  it 'build: with pictures, how many', ->
+    build.resolves {size: 10, commit: 'abc123', icon: true, pictures: ['felt.png', 'sun.png']}
+    await run ['build']
+    assert.deepEqual console.log.args, [['dist/game.js 10 bytes, commit abc123, icon, pictures: 2']]
+
   it 'build failing: its line, and 1', ->
     build.rejects new Error 'src/icon.png is not a png'
     assert.equal await run(['build']), 1

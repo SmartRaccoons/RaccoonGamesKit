@@ -97,13 +97,46 @@ describe 'release build', ->
       assert.deepEqual vm.runInContext('var g = {}; Game.setup({game: g}); Game.start({game: g}); JSON.stringify(g)', context), '{"set":true,"cards":[1,2,3]}'
       assert.equal vm.runInContext('Arena.locale.en.name', context), 'Game'
       # and it is what the platform takes
-      assert.deepEqual check(out), {contract: 2, icon: false}
+      assert.deepEqual check(out), {contract: 2, icon: false, pictures: []}
 
     it 'with the icon, as it is', ->
       put 'src/icon.png', PNG
       result = await build {root}
       assert.isTrue result.icon
       assert.isTrue fs.readFileSync(path.join root, 'dist/icon.png').equals PNG
+
+    it 'with its pictures, as they are, named in the manifest', ->
+      put 'src/pictures/sun.png', PNG
+      put 'src/pictures/felt.png', Buffer.concat [PNG, Buffer.from [1]]
+      put 'src/pictures/notes.txt', 'not a picture'
+      result = await build {root}
+      out = path.join root, 'dist'
+      assert.deepEqual result.pictures, ['felt.png', 'sun.png']
+      assert.deepEqual JSON.parse(fs.readFileSync path.join(out, 'manifest.json'), 'utf8').pictures, ['felt.png', 'sun.png']
+      assert.deepEqual fs.readdirSync(path.join out, 'pictures').sort(), ['felt.png', 'sun.png']
+      assert.isTrue fs.readFileSync(path.join out, 'pictures/sun.png').equals PNG
+      assert.deepEqual check(out).pictures, ['felt.png', 'sun.png']
+
+    it 'a pictures folder with no png in it: no pictures', ->
+      put 'src/pictures/notes.txt', 'not a picture'
+      result = await build {root}
+      assert.isUndefined result.pictures
+      assert.deepEqual fs.readdirSync(path.join root, 'dist').sort(), ['game.js', 'manifest.json']
+
+    it 'a picture the platform does not take: no release', ->
+      put 'src/pictures/sun.png', '<svg></svg>'
+      try
+        await build {root}
+        assert.fail 'should throw'
+      catch e
+        assert.equal e.message, 'src/pictures/sun.png is not a png'
+      fs.rmSync path.join root, 'src/pictures/sun.png'
+      put 'src/pictures/my sun.png', PNG
+      try
+        await build {root}
+        assert.fail 'should throw'
+      catch e
+        assert.equal e.message, 'src/pictures/my sun.png: a picture\'s name is letters, digits, _ and -'
 
     it 'made anew: nothing of the last build stays', ->
       put 'dist/old.js', 'old'
