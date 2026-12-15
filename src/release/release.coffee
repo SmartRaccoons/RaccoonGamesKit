@@ -1,17 +1,9 @@
-# What a release is: the folder a game's build makes (./build.coffee) and
-# the platform reads (the server's arena sync). Written once, here, so the
-# two cannot come to disagree: a build that passes is a release the
-# platform takes.
-#
-#   game.js        the rules as one file, with nothing to load besides
-#   manifest.json  {contract, commit, size, pictures}: the contract the
-#                  rules are written for, the commit they were built from,
-#                  game.js's size, its pictures' names
+# What a release is: the folder a game's build makes and the platform reads.
+#   game.js        the rules as one file
+#   manifest.json  {contract, commit, size, pictures}
 #   icon.png       the game's icon, when it has one
 #   pictures/      the pngs the manifest names, and no other file
-#
-# Nothing here but fs and path: the platform asks this of folders that are
-# not its own, and runs nothing of theirs.
+# Nothing here but fs and path: the platform runs nothing of a release.
 fs = require 'fs'
 path = require 'path'
 
@@ -21,9 +13,7 @@ module.exports.ICON_MAX = ICON_MAX = 256 * 1024
 PNG = Buffer.from [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
 
-# Which version of the platform's rules interface a game is written for: a
-# whole number, 1 or more. A game says it in its package.json, under
-# raccoongames.contract; a release, in its manifest.
+# the version of the platform's rules interface a game is written for
 module.exports.contractValid = contractValid = (value)->
   Number.isInteger(value) and value >= 1
 
@@ -42,10 +32,7 @@ module.exports.pictureValid = pictureValid = (name)->
   typeof name is 'string' and /^[\w-]+\.png$/.test name
 
 
-# Whether a folder is a release. Answers {contract, icon, pictures}, icon
-# being whether it brings one; throws, in a line, when it is not. Every file has
-# to be a plain one: a link is not followed, so a release cannot point its
-# reader at a file of the reader's own machine.
+# Whether a folder is a release; throws, in a line, when it is not. A link is never followed.
 module.exports.check = (dir)->
   stat = (name)->
     try fs.lstatSync path.join dir, name

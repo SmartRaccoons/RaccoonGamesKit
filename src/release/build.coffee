@@ -1,14 +1,5 @@
-# A game's folder into its release (./release.coffee says what that is):
-# `raccoongames build`, run in the game's repo, by hand or by its github
-# workflow. What it reads there:
-#
-#   src/index.coffee  the rules: what it exports as Game is the game
-#   src/icon.png      the game's icon, if it has one; taken as it is
-#   src/pictures      its pictures, if it has any: every png there
-#   package.json      raccoongames.contract: the contract the rules are
-#                     written for
-#
-# and what it leaves is dist/, made anew each time.
+# A game's folder into its release, dist/ (./release.coffee says what that
+# is): `raccoongames build`, run in the game's repo.
 fs = require 'fs'
 path = require 'path'
 vm = require 'vm'
@@ -44,9 +35,7 @@ module.exports.commit = commit = (root)->
     null
 
 
-# The file is run the way the platform runs it: alone, with no node around
-# it (no require, no process, no timers). So a rule that leans on any of
-# that fails here and not after the release.
+# run the way the platform runs it: alone, with no node around it
 module.exports.rules = rules = (source)->
   context = vm.createContext {}
   vm.runInContext source, context, {timeout: 1000}
@@ -56,8 +45,7 @@ module.exports.rules = rules = (source)->
     throw new Error "game.js: Game has no #{missing.join ', '}"
 
 
-# The icon goes along as it is, when there is one. The platform refuses a
-# whole release over an icon it does not take, so that is said here.
+# the icon goes along as it is, when there is one
 icon = (root, out)->
   from = path.join root, 'src/icon.png'
   if !fs.existsSync from
@@ -88,8 +76,7 @@ pictures = (root, out)->
   names
 
 
-# root: the game's folder. Answers {out, contract, commit, size, icon,
-# pictures}; throws, in a line, when the game cannot be released.
+# answers {out, contract, commit, size, icon, pictures}; throws when the game cannot be released
 module.exports.build = ({root = process.cwd()} = {})->
   out = path.join root, 'dist'
   # asked first: a game that names no contract is not built at all
